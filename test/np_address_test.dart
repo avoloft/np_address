@@ -61,7 +61,9 @@ void main() {
     });
 
     group('relationship queries', () {
-      test('getDistrictsByProvince returns correct count for Province 3 (Bagmati)', () {
+      test(
+          'getDistrictsByProvince returns correct count for Province 3 (Bagmati)',
+          () {
         final districts = service.getDistrictsByProvince(3);
         expect(districts, isNotEmpty);
         for (final d in districts) {
@@ -156,7 +158,11 @@ void main() {
     });
 
     test('fromJson/toJson roundtrip with snake_case', () {
-      final json = {'id': 1, 'name': 'Koshi Province', 'name_np': 'कोशी प्रदेश'};
+      final json = {
+        'id': 1,
+        'name': 'Koshi Province',
+        'name_np': 'कोशी प्रदेश'
+      };
       final province = Province.fromJson(json);
       expect(province.id, 1);
       expect(province.name, 'Koshi Province');
@@ -165,7 +171,11 @@ void main() {
     });
 
     test('fromJson with legacy keys fallback', () {
-      final legacyJson = {'id': 1, 'text': 'Koshi Province', 'textNP': 'कोशी प्रदेश'};
+      final legacyJson = {
+        'id': 1,
+        'text': 'Koshi Province',
+        'textNP': 'कोशी प्रदेश'
+      };
       final province = Province.fromJson(legacyJson);
       expect(province.id, 1);
       expect(province.name, 'Koshi Province');
@@ -260,24 +270,28 @@ void main() {
 
   group('AddressLevel enum', () {
     test('has all expected values', () {
-      expect(AddressLevel.values, containsAll([
-        AddressLevel.all,
-        AddressLevel.province,
-        AddressLevel.zone,
-        AddressLevel.district,
-        AddressLevel.municipality,
-        AddressLevel.ward,
-      ]));
+      expect(
+          AddressLevel.values,
+          containsAll([
+            AddressLevel.all,
+            AddressLevel.province,
+            AddressLevel.zone,
+            AddressLevel.district,
+            AddressLevel.municipality,
+            AddressLevel.ward,
+          ]));
     });
   });
 
   group('AddressLanguage enum', () {
     test('has english, nepali, both', () {
-      expect(AddressLanguage.values, containsAll([
-        AddressLanguage.english,
-        AddressLanguage.nepali,
-        AddressLanguage.both,
-      ]));
+      expect(
+          AddressLanguage.values,
+          containsAll([
+            AddressLanguage.english,
+            AddressLanguage.nepali,
+            AddressLanguage.both,
+          ]));
       expect(AddressLanguage.nepali.includesNepali, isTrue);
       expect(AddressLanguage.both.includesEnglish, isTrue);
       expect(AddressLanguage.both.includesNepali, isTrue);
@@ -302,11 +316,13 @@ void main() {
 
   group('AddressPickerMode enum', () {
     test('has dropdown, dialog, bottomSheet', () {
-      expect(AddressPickerMode.values, containsAll([
-        AddressPickerMode.dropdown,
-        AddressPickerMode.dialog,
-        AddressPickerMode.bottomSheet,
-      ]));
+      expect(
+          AddressPickerMode.values,
+          containsAll([
+            AddressPickerMode.dropdown,
+            AddressPickerMode.dialog,
+            AddressPickerMode.bottomSheet,
+          ]));
     });
   });
 
@@ -333,7 +349,9 @@ void main() {
       );
     });
 
-    test('searchProvinces and searchDistricts support English, Nepali, and scoping', () {
+    test(
+        'searchProvinces and searchDistricts support English, Nepali, and scoping',
+        () {
       final bagmati = service.searchProvinces('bagmati');
       expect(bagmati.length, 1);
       expect(bagmati.first.id, 3);
@@ -350,7 +368,8 @@ void main() {
     });
 
     test('searchMunicipalities scopes by districtId', () {
-      final ktmMunis = service.searchMunicipalities('kathmandu', districtId: 27);
+      final ktmMunis =
+          service.searchMunicipalities('kathmandu', districtId: 27);
       expect(ktmMunis, isNotEmpty);
       expect(ktmMunis.every((m) => m.districtId == 27), isTrue);
     });
@@ -377,7 +396,8 @@ void main() {
       expect(controller.selection.isEmpty, isTrue);
     });
 
-    testWidgets('NpAddressPicker supports Form validation and controller updates',
+    testWidgets(
+        'NpAddressPicker supports Form validation and controller updates',
         (tester) async {
       final formKey = GlobalKey<FormState>();
       final controller = NpAddressController();
@@ -490,7 +510,9 @@ void main() {
       );
     });
 
-    test('NpAddressSelection copyWith, toJson, equality, and controller non-cascade', () {
+    test(
+        'NpAddressSelection copyWith, toJson, equality, and controller non-cascade',
+        () {
       final p3 = service.getProvinceById(3)!;
       final d27 = service.getDistrictById(27)!;
       final z5 = service.getZoneById(5)!;
@@ -500,7 +522,8 @@ void main() {
       expect(s2.province, p3);
       expect(s2.district, isNull);
       expect(s1.toJson()['province'], isNotNull);
-      expect(s1 == NpAddressSelection(province: p3, zone: z5, district: d27), isTrue);
+      expect(s1 == NpAddressSelection(province: p3, zone: z5, district: d27),
+          isTrue);
       expect(
         s1.hashCode,
         NpAddressSelection(province: p3, zone: z5, district: d27).hashCode,
@@ -561,7 +584,8 @@ void main() {
       expect(controller.municipality, isNull);
     });
 
-    testWidgets('AddressLevel.zone and dynamic language update without ValueKey',
+    testWidgets(
+        'AddressLevel.zone and dynamic language update without ValueKey',
         (tester) async {
       Zone? selectedZone;
       AddressLanguage lang = AddressLanguage.english;
@@ -601,7 +625,8 @@ void main() {
       expect(find.text('अञ्चल (Zone)'), findsOneWidget);
     });
 
-    testWidgets('Dialog mode searches, selects, and clears with showClearButton',
+    testWidgets(
+        'Dialog mode searches, selects, and clears with showClearButton',
         (tester) async {
       final controller = NpAddressController();
 

@@ -69,7 +69,7 @@ Add `np_address` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  np_address: ^1.1.0
+  np_address: ^1.2.0
 ```
 
 Then install it:

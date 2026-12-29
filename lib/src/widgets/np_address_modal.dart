@@ -117,8 +117,9 @@ class _NpSearchableModalState<T> extends State<_NpSearchableModal<T>> {
       _filteredItems = widget.items.where((item) {
         final display =
             _service.getDisplayName(item, widget.language).toLowerCase();
-        final en =
-            _service.getDisplayName(item, AddressLanguage.english).toLowerCase();
+        final en = _service
+            .getDisplayName(item, AddressLanguage.english)
+            .toLowerCase();
         final np =
             _service.getDisplayName(item, AddressLanguage.nepali).toLowerCase();
         return display.contains(query) ||
@@ -147,7 +148,8 @@ class _NpSearchableModalState<T> extends State<_NpSearchableModal<T>> {
         ],
       ),
       child: Column(
-        mainAxisSize: widget.isBottomSheet ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisSize:
+            widget.isBottomSheet ? MainAxisSize.min : MainAxisSize.max,
         children: [
           if (widget.isBottomSheet) ...[
             const SizedBox(height: 8),
@@ -252,8 +254,8 @@ class _NpSearchableModalState<T> extends State<_NpSearchableModal<T>> {
                   )
                 : ListView.builder(
                     shrinkWrap: widget.isBottomSheet,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     itemCount: _filteredItems.length,
                     itemBuilder: (context, index) {
                       final item = _filteredItems[index];

@@ -202,8 +202,7 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
     }
     if (widget.provinceInitialValue != oldWidget.provinceInitialValue ||
         widget.districtInitialValue != oldWidget.districtInitialValue ||
-        widget.municipalityInitialValue !=
-            oldWidget.municipalityInitialValue) {
+        widget.municipalityInitialValue != oldWidget.municipalityInitialValue) {
       _applyInitialValues();
     }
   }
@@ -333,24 +332,24 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
               InkWell(
                 borderRadius: theme.borderRadius,
                 onTap: () async {
-                  final T? result = widget.pickerMode ==
-                          AddressPickerMode.dialog
-                      ? await showNpAddressDialog<T>(
-                          context: context,
-                          title: label,
-                          items: items,
-                          selectedItem: selectedItem,
-                          language: _effectiveLanguage,
-                          theme: theme,
-                        )
-                      : await showNpAddressBottomSheet<T>(
-                          context: context,
-                          title: label,
-                          items: items,
-                          selectedItem: selectedItem,
-                          language: _effectiveLanguage,
-                          theme: theme,
-                        );
+                  final T? result =
+                      widget.pickerMode == AddressPickerMode.dialog
+                          ? await showNpAddressDialog<T>(
+                              context: context,
+                              title: label,
+                              items: items,
+                              selectedItem: selectedItem,
+                              language: _effectiveLanguage,
+                              theme: theme,
+                            )
+                          : await showNpAddressBottomSheet<T>(
+                              context: context,
+                              title: label,
+                              items: items,
+                              selectedItem: selectedItem,
+                              language: _effectiveLanguage,
+                              theme: theme,
+                            );
 
                   if (result != null) {
                     onChanged(result);
@@ -421,8 +420,8 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
     }
 
     return Padding(
-      padding: widget.contentPadding ??
-          EdgeInsets.only(bottom: theme.fieldSpacing),
+      padding:
+          widget.contentPadding ?? EdgeInsets.only(bottom: theme.fieldSpacing),
       child: SizedBox(
         width: widget.width,
         child: Column(

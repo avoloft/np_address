@@ -1,4 +1,4 @@
-## 1.1.0
+## 1.2.0
 
 * **Service & Performance**:
   * Cached default `NpAddressService()` as a singleton and added `NpAddressService.custom(data)` for custom datasets.
@@ -12,7 +12,8 @@
   * Added native `FormField` validation (`validator`, `autovalidateMode`), `onSelectionChanged`, `onZoneSelected`, and `didUpdateWidget` support to `NpAddressPicker`.
 * **Example App, Docs & CI**:
   * Redesigned `example` with a borderless card/field UI, overflow-safe header, and formatted address summary (replacing the raw JSON payload box).
-  * Widened Dart SDK constraint to `>=3.3.0 <4.0.0`, added pub.dev `topics` and `screenshots`, GitHub Actions CI, `CONTRIBUTING.md`, and expanded tests to 52 cases.
+  * Widened Dart SDK constraint to `>=3.3.0 <4.0.0`, added pub.dev `topics` and `screenshots`, shortened `pubspec.yaml` description (149 chars), formatted all Dart sources (`dart format`), and added GitHub Actions CI & `CONTRIBUTING.md`.
+  * Expanded test suite to 52 unit and widget tests.
 
 ## 1.0.1
 
