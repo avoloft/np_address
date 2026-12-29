@@ -6,6 +6,7 @@ import '../enums/address_picker_mode.dart';
 import '../models/models.dart';
 import '../services/np_address_service.dart';
 import '../theme/np_address_theme.dart';
+import 'np_address_controller.dart';
 import 'np_address_modal.dart';
 
 /// Callback fired when an address value is selected with its [AddressLevel].
@@ -17,7 +18,8 @@ typedef AddressSelectionCallback = void Function(
 /// A customizable Nepal administrative address picker widget.
 ///
 /// Supports cascading or standalone selection with dropdown, modal dialog,
-/// and bottom sheet modes in English, Nepali, or bilingual display.
+/// and bottom sheet modes in English, Nepali, or bilingual display, plus
+/// optional [NpAddressController] and `Form` validation via [validator].
 class NpAddressPicker extends StatefulWidget {
   /// The level of administrative address dropdown(s) to display.
   final AddressLevel addressLevel;
@@ -34,20 +36,38 @@ class NpAddressPicker extends StatefulWidget {
   /// If `null`, inherits from [NpAddressThemeScope] or defaults to [NpAddressTheme.light].
   final NpAddressTheme? theme;
 
+  /// Optional controller for reading, updating, and clearing selections programmatically.
+  final NpAddressController? controller;
+
+  /// Optional custom [NpAddressService]. Defaults to the cached singleton.
+  final NpAddressService? service;
+
   /// Optional fixed width for the input fields.
   final double? width;
 
   /// Callback fired whenever an address value is selected.
   final AddressSelectionCallback? onSelected;
 
+  /// Callback fired whenever any selection changes, with the full [NpAddressSelection].
+  final ValueChanged<NpAddressSelection>? onSelectionChanged;
+
   /// Typed callback when a [Province] is selected.
   final ValueChanged<Province?>? onProvinceSelected;
+
+  /// Typed callback when a [Zone] is selected.
+  final ValueChanged<Zone?>? onZoneSelected;
 
   /// Typed callback when a [District] is selected.
   final ValueChanged<District?>? onDistrictSelected;
 
   /// Typed callback when a [Municipality] is selected.
   final ValueChanged<Municipality?>? onMunicipalitySelected;
+
+  /// Optional [FormField] validator for the current [NpAddressSelection].
+  final FormFieldValidator<NpAddressSelection>? validator;
+
+  /// Autovalidate mode when used inside a [Form].
+  final AutovalidateMode? autovalidateMode;
 
   /// Custom label for the Province field.
   final String? provinceLabel;
@@ -106,11 +126,17 @@ class NpAddressPicker extends StatefulWidget {
     this.pickerMode = AddressPickerMode.dropdown,
     this.language = AddressLanguage.english,
     this.theme,
+    this.controller,
+    this.service,
     this.width,
     this.onSelected,
+    this.onSelectionChanged,
     this.onProvinceSelected,
+    this.onZoneSelected,
     this.onDistrictSelected,
     this.onMunicipalitySelected,
+    this.validator,
+    this.autovalidateMode,
     this.provinceLabel,
     this.districtLabel,
     this.municipalityLabel,
@@ -135,11 +161,13 @@ class NpAddressPicker extends StatefulWidget {
 }
 
 class _NpAddressPickerState extends State<NpAddressPicker> {
-  final _service = NpAddressService();
+  late NpAddressService _service;
+  NpAddressController? _internalController;
+  final GlobalKey<FormFieldState<NpAddressSelection>> _formFieldKey =
+      GlobalKey<FormFieldState<NpAddressSelection>>();
 
-  Province? _selectedProvince;
-  District? _selectedDistrict;
-  Municipality? _selectedMunicipality;
+  NpAddressController get _controller =>
+      widget.controller ?? _internalController!;
 
   AddressLanguage get _effectiveLanguage =>
       widget.useNepaliText ? AddressLanguage.nepali : widget.language;
@@ -147,22 +175,87 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
   @override
   void initState() {
     super.initState();
-    _initInitialValues();
+    _service = widget.service ?? NpAddressService();
+    if (widget.controller == null) {
+      _internalController = NpAddressController();
+    }
+    _controller.addListener(_handleControllerChanged);
+    _applyInitialValuesIfEmpty();
   }
 
-  void _initInitialValues() {
+  @override
+  void didUpdateWidget(covariant NpAddressPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.service != oldWidget.service) {
+      _service = widget.service ?? NpAddressService();
+    }
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller?.removeListener(_handleControllerChanged);
+      if (widget.controller == null) {
+        _internalController ??= NpAddressController();
+      } else {
+        _internalController?.dispose();
+        _internalController = null;
+      }
+      _controller.addListener(_handleControllerChanged);
+      _formFieldKey.currentState?.didChange(_controller.selection);
+    }
+    if (widget.provinceInitialValue != oldWidget.provinceInitialValue ||
+        widget.districtInitialValue != oldWidget.districtInitialValue ||
+        widget.municipalityInitialValue !=
+            oldWidget.municipalityInitialValue) {
+      _applyInitialValues();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_handleControllerChanged);
+    _internalController?.dispose();
+    super.dispose();
+  }
+
+  void _handleControllerChanged() {
+    if (!mounted) return;
+    _formFieldKey.currentState?.didChange(_controller.selection);
+    setState(() {});
+  }
+
+  void _applyInitialValuesIfEmpty() {
+    if (_controller.selection.isEmpty) {
+      _applyInitialValues();
+    }
+  }
+
+  void _applyInitialValues() {
+    Province? province = _controller.province;
+    District? district = _controller.district;
+    Municipality? municipality = _controller.municipality;
+
     if (widget.provinceInitialValue != null) {
-      _selectedProvince = _service.getProvinceByName(widget.provinceInitialValue!) ??
+      province = _service.getProvinceByName(widget.provinceInitialValue!) ??
           _service.getProvinceByNameNp(widget.provinceInitialValue!);
     }
     if (widget.districtInitialValue != null) {
-      _selectedDistrict = _service.getDistrictByName(widget.districtInitialValue!) ??
+      district = _service.getDistrictByName(widget.districtInitialValue!) ??
           _service.getDistrictByNameNp(widget.districtInitialValue!);
     }
     if (widget.municipalityInitialValue != null) {
-      _selectedMunicipality =
+      municipality =
           _service.getMunicipalityByName(widget.municipalityInitialValue!) ??
-              _service.getMunicipalityByNameNp(widget.municipalityInitialValue!);
+              _service.getMunicipalityByNameNp(
+                widget.municipalityInitialValue!,
+              );
+    }
+
+    if (province != null || district != null || municipality != null) {
+      _controller.setSelection(
+        _controller.selection.copyWith(
+          province: province,
+          district: district,
+          municipality: municipality,
+        ),
+      );
     }
   }
 
@@ -182,15 +275,27 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
 
   String _provincePlaceholderText() =>
       widget.provincePlaceholder ??
-      (_effectiveLanguage.includesNepali ? 'प्रदेश छान्नुहोस्' : 'Select province...');
+      (_effectiveLanguage.includesNepali
+          ? 'प्रदेश छान्नुहोस्'
+          : 'Select province...');
 
   String _districtPlaceholderText() =>
       widget.districtPlaceholder ??
-      (_effectiveLanguage.includesNepali ? 'जिल्ला छान्नुहोस्' : 'Select district...');
+      (_effectiveLanguage.includesNepali
+          ? 'जिल्ला छान्नुहोस्'
+          : 'Select district...');
 
   String _municipalityPlaceholderText() =>
       widget.municipalityPlaceholder ??
-      (_effectiveLanguage.includesNepali ? 'स्थानीय तह छान्नुहोस्' : 'Select local level...');
+      (_effectiveLanguage.includesNepali
+          ? 'स्थानीय तह छान्नुहोस्'
+          : 'Select local level...');
+
+  void _notifySelectionChanged() {
+    final selection = _controller.selection;
+    _formFieldKey.currentState?.didChange(selection);
+    widget.onSelectionChanged?.call(selection);
+  }
 
   Widget _buildField<T>({
     required List<T> items,
@@ -200,11 +305,16 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
     required AddressLevel level,
     required ValueChanged<T?> onChanged,
     required NpAddressTheme theme,
+    bool hasError = false,
   }) {
     final hasSelection = selectedItem != null;
     final selectedText = hasSelection
         ? _service.getDisplayName(selectedItem, _effectiveLanguage)
         : '';
+    final errorColor = Theme.of(context).colorScheme.error;
+    final borderColor = hasError
+        ? errorColor
+        : (hasSelection ? theme.focusedBorderColor : theme.borderColor);
 
     // If modal dialog or bottom sheet
     if (widget.pickerMode == AddressPickerMode.dialog ||
@@ -255,9 +365,7 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
                     color: theme.backgroundColor,
                     borderRadius: theme.borderRadius,
                     border: Border.all(
-                      color: hasSelection
-                          ? theme.focusedBorderColor
-                          : theme.borderColor,
+                      color: borderColor,
                       width: theme.borderWidth,
                     ),
                   ),
@@ -275,10 +383,7 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
                       if (hasSelection && widget.showClearButton)
                         InkWell(
                           borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            onChanged(null);
-                            setState(() {});
-                          },
+                          onTap: () => onChanged(null),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -331,9 +436,7 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
                 color: theme.backgroundColor,
                 borderRadius: theme.borderRadius,
                 border: Border.all(
-                  color: hasSelection
-                      ? theme.focusedBorderColor
-                      : theme.borderColor,
+                  color: borderColor,
                   width: theme.borderWidth,
                 ),
               ),
@@ -402,22 +505,25 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = widget.theme ?? NpAddressThemeScope.of(context);
-
+  Widget _buildPickerBody(
+    BuildContext context,
+    NpAddressTheme theme, {
+    required bool hasError,
+  }) {
     switch (widget.addressLevel) {
       case AddressLevel.province:
         return _buildField<Province>(
           items: _service.provinces,
           label: _provinceLabelText(),
           placeholder: _provincePlaceholderText(),
-          selectedItem: _selectedProvince,
+          selectedItem: _controller.province,
           level: AddressLevel.province,
           theme: theme,
+          hasError: hasError,
           onChanged: (p) {
-            setState(() => _selectedProvince = p);
+            _controller.setProvince(p, cascadeClear: false);
             widget.onProvinceSelected?.call(p);
+            _notifySelectionChanged();
           },
         );
 
@@ -425,11 +531,18 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
         return _buildField<Zone>(
           items: _service.zones,
           label: _effectiveLanguage.includesNepali ? 'अञ्चल (Zone)' : 'Zone',
-          placeholder: 'Select zone...',
-          selectedItem: null,
+          placeholder: _effectiveLanguage.includesNepali
+              ? 'अञ्चल छान्नुहोस्'
+              : 'Select zone...',
+          selectedItem: _controller.zone,
           level: AddressLevel.zone,
           theme: theme,
-          onChanged: (_) {},
+          hasError: hasError,
+          onChanged: (z) {
+            _controller.setZone(z);
+            widget.onZoneSelected?.call(z);
+            _notifySelectionChanged();
+          },
         );
 
       case AddressLevel.district:
@@ -437,12 +550,14 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
           items: _service.districts,
           label: _districtLabelText(),
           placeholder: _districtPlaceholderText(),
-          selectedItem: _selectedDistrict,
+          selectedItem: _controller.district,
           level: AddressLevel.district,
           theme: theme,
+          hasError: hasError,
           onChanged: (d) {
-            setState(() => _selectedDistrict = d);
+            _controller.setDistrict(d, cascadeClear: false);
             widget.onDistrictSelected?.call(d);
+            _notifySelectionChanged();
           },
         );
 
@@ -451,12 +566,14 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
           items: _service.municipalities,
           label: _municipalityLabelText(),
           placeholder: _municipalityPlaceholderText(),
-          selectedItem: _selectedMunicipality,
+          selectedItem: _controller.municipality,
           level: AddressLevel.municipality,
           theme: theme,
+          hasError: hasError,
           onChanged: (m) {
-            setState(() => _selectedMunicipality = m);
+            _controller.setMunicipality(m);
             widget.onMunicipalitySelected?.call(m);
+            _notifySelectionChanged();
           },
         );
 
@@ -464,6 +581,8 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
         return const SizedBox.shrink();
 
       case AddressLevel.all:
+        final selectedProvince = _controller.province;
+        final selectedDistrict = _controller.district;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -473,59 +592,95 @@ class _NpAddressPickerState extends State<NpAddressPicker> {
               items: _service.provinces,
               label: _provinceLabelText(),
               placeholder: _provincePlaceholderText(),
-              selectedItem: _selectedProvince,
+              selectedItem: selectedProvince,
               level: AddressLevel.province,
               theme: theme,
+              hasError: hasError && selectedProvince == null,
               onChanged: (p) {
-                setState(() {
-                  _selectedProvince = p;
-                  _selectedDistrict = null;
-                  _selectedMunicipality = null;
-                });
+                _controller.setProvince(p);
                 widget.onProvinceSelected?.call(p);
                 widget.onDistrictSelected?.call(null);
                 widget.onMunicipalitySelected?.call(null);
+                _notifySelectionChanged();
               },
             ),
 
             // 2. District Selector (filtered by selected province)
             _buildField<District>(
-              items: _selectedProvince != null
-                  ? _service.getDistrictsByProvince(_selectedProvince!.id)
+              items: selectedProvince != null
+                  ? _service.getDistrictsByProvince(selectedProvince.id)
                   : _service.districts,
               label: _districtLabelText(),
               placeholder: _districtPlaceholderText(),
-              selectedItem: _selectedDistrict,
+              selectedItem: selectedDistrict,
               level: AddressLevel.district,
               theme: theme,
+              hasError: hasError && selectedDistrict == null,
               onChanged: (d) {
-                setState(() {
-                  _selectedDistrict = d;
-                  _selectedMunicipality = null;
-                });
+                _controller.setDistrict(d);
                 widget.onDistrictSelected?.call(d);
                 widget.onMunicipalitySelected?.call(null);
+                _notifySelectionChanged();
               },
             ),
 
             // 3. Municipality Selector (filtered by selected district)
             _buildField<Municipality>(
-              items: _selectedDistrict != null
-                  ? _service
-                      .getMunicipalitiesByDistrict(_selectedDistrict!.id)
+              items: selectedDistrict != null
+                  ? _service.getMunicipalitiesByDistrict(selectedDistrict.id)
                   : _service.municipalities,
               label: _municipalityLabelText(),
               placeholder: _municipalityPlaceholderText(),
-              selectedItem: _selectedMunicipality,
+              selectedItem: _controller.municipality,
               level: AddressLevel.municipality,
               theme: theme,
+              hasError: hasError && _controller.municipality == null,
               onChanged: (m) {
-                setState(() => _selectedMunicipality = m);
+                _controller.setMunicipality(m);
                 widget.onMunicipalitySelected?.call(m);
+                _notifySelectionChanged();
               },
             ),
           ],
         );
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = widget.theme ?? NpAddressThemeScope.of(context);
+
+    return FormField<NpAddressSelection>(
+      key: _formFieldKey,
+      initialValue: _controller.selection,
+      validator: widget.validator,
+      autovalidateMode: widget.autovalidateMode,
+      builder: (fieldState) {
+        final body = _buildPickerBody(
+          context,
+          theme,
+          hasError: fieldState.hasError,
+        );
+        if (!fieldState.hasError) return body;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            body,
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                fieldState.errorText!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }

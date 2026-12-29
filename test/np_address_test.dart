@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:np_address/np_address.dart';
 
@@ -306,6 +307,353 @@ void main() {
         AddressPickerMode.dialog,
         AddressPickerMode.bottomSheet,
       ]));
+    });
+  });
+
+  group('NpAddressService caching, validation, and search', () {
+    test('default constructor returns cached singleton instance', () {
+      expect(identical(NpAddressService(), NpAddressService()), isTrue);
+    });
+
+    test('custom constructor throws FormatException on malformed data', () {
+      expect(
+        () => NpAddressService.custom({'provinces': 'not-a-list'}),
+        throwsFormatException,
+      );
+      expect(
+        () => NpAddressService.custom({
+          'provinces': [
+            {'id': 'bad-id', 'name': 'Test', 'name_np': 'टेस्ट'},
+          ],
+          'zones': const [],
+          'districts': const [],
+          'municipalities': const [],
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('searchProvinces and searchDistricts support English, Nepali, and scoping', () {
+      final bagmati = service.searchProvinces('bagmati');
+      expect(bagmati.length, 1);
+      expect(bagmati.first.id, 3);
+
+      final bagmatiNp = service.searchProvinces('बागमती');
+      expect(bagmatiNp.length, 1);
+      expect(bagmatiNp.first.id, 3);
+
+      final ktmScoped = service.searchDistricts('kath', provinceId: 3);
+      expect(ktmScoped.any((d) => d.id == 27), isTrue);
+
+      final ktmWrongProvince = service.searchDistricts('kath', provinceId: 1);
+      expect(ktmWrongProvince, isEmpty);
+    });
+
+    test('searchMunicipalities scopes by districtId', () {
+      final ktmMunis = service.searchMunicipalities('kathmandu', districtId: 27);
+      expect(ktmMunis, isNotEmpty);
+      expect(ktmMunis.every((m) => m.districtId == 27), isTrue);
+    });
+  });
+
+  group('NpAddressController and NpAddressPicker', () {
+    test('NpAddressController cascades and clears selections', () {
+      final controller = NpAddressController();
+      final province = service.getProvinceById(3)!;
+      final district = service.getDistrictById(27)!;
+      final municipality = service.getMunicipalitiesByDistrict(27).first;
+
+      controller.setProvince(province);
+      controller.setDistrict(district);
+      controller.setMunicipality(municipality);
+      expect(controller.selection.isComplete, isTrue);
+
+      controller.setProvince(service.getProvinceById(1));
+      expect(controller.district, isNull);
+      expect(controller.municipality, isNull);
+      expect(controller.selection.isComplete, isFalse);
+
+      controller.clear();
+      expect(controller.selection.isEmpty, isTrue);
+    });
+
+    testWidgets('NpAddressPicker supports Form validation and controller updates',
+        (tester) async {
+      final formKey = GlobalKey<FormState>();
+      final controller = NpAddressController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Form(
+              key: formKey,
+              child: NpAddressPicker(
+                controller: controller,
+                addressLevel: AddressLevel.province,
+                validator: (selection) =>
+                    selection?.province == null ? 'Province is required' : null,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(formKey.currentState!.validate(), isFalse);
+      await tester.pump();
+      expect(find.text('Province is required'), findsOneWidget);
+
+      controller.setProvince(service.getProvinceById(3));
+      await tester.pump();
+
+      expect(formKey.currentState!.validate(), isTrue);
+      await tester.pump();
+      expect(find.text('Province is required'), findsNothing);
+    });
+  });
+
+  group('Dataset integrity audit', () {
+    test('all entities have unique IDs and non-empty English/Nepali names', () {
+      expect(service.provinces.map((e) => e.id).toSet().length, 7);
+      expect(service.zones.map((e) => e.id).toSet().length, 14);
+      expect(service.districts.map((e) => e.id).toSet().length, 77);
+      expect(service.municipalities.map((e) => e.id).toSet().length, 753);
+
+      for (final entity in <NpAdminEntity>[
+        ...service.provinces,
+        ...service.zones,
+        ...service.districts,
+        ...service.municipalities,
+      ]) {
+        expect(entity.name.trim(), isNotEmpty);
+        expect(entity.nameNp.trim(), isNotEmpty);
+      }
+    });
+
+    test('every district and municipality has valid parent references', () {
+      for (final d in service.districts) {
+        expect(service.getProvinceForDistrict(d), isNotNull);
+        expect(service.getZoneForDistrict(d), isNotNull);
+      }
+      for (final m in service.municipalities) {
+        expect(service.getDistrictForMunicipality(m), isNotNull);
+      }
+    });
+  });
+
+  group('Edge cases: lookups, search, JSON, and selection', () {
+    test('empty or whitespace name lookups return null', () {
+      expect(service.getProvinceByName(''), isNull);
+      expect(service.getProvinceByName('   '), isNull);
+      expect(service.getDistrictByNameNp('  '), isNull);
+      expect(service.getMunicipalityByName(''), isNull);
+    });
+
+    test('searchZones, zone-scoped searchDistricts, and prefix ranking', () {
+      final zones = service.searchZones('bag');
+      expect(zones.any((z) => z.name == 'Bagmati'), isTrue);
+
+      final zoneDistricts = service.searchDistricts('', zoneId: 5);
+      expect(zoneDistricts, isNotEmpty);
+      expect(zoneDistricts.every((d) => d.zoneId == 5), isTrue);
+
+      // Prefix match ('Kathmandu') should rank before contains-only matches.
+      final ranked = service.searchDistricts('kath');
+      expect(ranked.first.name.toLowerCase().startsWith('kath'), isTrue);
+    });
+
+    test('getWardsForMunicipality handles zero ward count', () {
+      expect(service.getWardsForMunicipality(1, 0), isEmpty);
+    });
+
+    test('Zone.fromJson legacy keys and model FormatException checks', () {
+      final zone = Zone.fromJson({'id': 1, 'text': 'Mechi', 'textNP': 'मेची'});
+      expect(zone.name, 'Mechi');
+      expect(zone.nameNp, 'मेची');
+
+      expect(
+        () => Province.fromJson({'id': 1, 'name': 'OnlyEn'}),
+        throwsFormatException,
+      );
+      expect(
+        () => District.fromJson({
+          'id': 1,
+          'zone_id': 'bad',
+          'province_id': 1,
+          'name': 'D',
+          'name_np': 'डी',
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => Municipality.fromJson({'id': 1, 'district_id': 1}),
+        throwsFormatException,
+      );
+    });
+
+    test('NpAddressSelection copyWith, toJson, equality, and controller non-cascade', () {
+      final p3 = service.getProvinceById(3)!;
+      final d27 = service.getDistrictById(27)!;
+      final z5 = service.getZoneById(5)!;
+
+      final s1 = NpAddressSelection(province: p3, zone: z5, district: d27);
+      final s2 = s1.copyWith(clearDistrict: true);
+      expect(s2.province, p3);
+      expect(s2.district, isNull);
+      expect(s1.toJson()['province'], isNotNull);
+      expect(s1 == NpAddressSelection(province: p3, zone: z5, district: d27), isTrue);
+      expect(
+        s1.hashCode,
+        NpAddressSelection(province: p3, zone: z5, district: d27).hashCode,
+      );
+
+      final controller = NpAddressController(initialSelection: s1);
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+
+      // Setting identical selection is a no-op.
+      controller.setSelection(s1);
+      expect(notifications, 0);
+
+      // Non-cascading province update preserves district.
+      controller.setProvince(service.getProvinceById(1), cascadeClear: false);
+      expect(controller.district, d27);
+      expect(notifications, 1);
+    });
+  });
+
+  group('NpAddressPicker widget modes, cascading, and theming', () {
+    testWidgets('AddressLevel.all cascades and resets child levels',
+        (tester) async {
+      final controller = NpAddressController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NpAddressPicker(
+              controller: controller,
+              language: AddressLanguage.english,
+            ),
+          ),
+        ),
+      );
+
+      // Select Bagmati Province
+      await tester.tap(find.byType(DropdownButton<String?>).at(0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bagmati Province').last);
+      await tester.pumpAndSettle();
+      expect(controller.province?.id, 3);
+
+      // Select Kathmandu District
+      await tester.tap(find.byType(DropdownButton<String?>).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kathmandu').last);
+      await tester.pumpAndSettle();
+      expect(controller.district?.id, 27);
+
+      // Switch to Koshi Province -> district & municipality clear
+      await tester.tap(find.byType(DropdownButton<String?>).at(0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Koshi Province').last);
+      await tester.pumpAndSettle();
+      expect(controller.province?.id, 1);
+      expect(controller.district, isNull);
+      expect(controller.municipality, isNull);
+    });
+
+    testWidgets('AddressLevel.zone and dynamic language update without ValueKey',
+        (tester) async {
+      Zone? selectedZone;
+      AddressLanguage lang = AddressLanguage.english;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) => Scaffold(
+              body: Column(
+                children: [
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => lang = AddressLanguage.nepali),
+                    child: const Text('SwitchToNepali'),
+                  ),
+                  NpAddressPicker(
+                    addressLevel: AddressLevel.zone,
+                    language: lang,
+                    onZoneSelected: (z) => selectedZone = z,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Zone'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButton<String?>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mechi').last);
+      await tester.pumpAndSettle();
+      expect(selectedZone?.id, 1);
+
+      await tester.tap(find.text('SwitchToNepali'));
+      await tester.pumpAndSettle();
+      expect(find.text('अञ्चल (Zone)'), findsOneWidget);
+    });
+
+    testWidgets('Dialog mode searches, selects, and clears with showClearButton',
+        (tester) async {
+      final controller = NpAddressController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NpAddressPicker(
+              controller: controller,
+              addressLevel: AddressLevel.district,
+              pickerMode: AddressPickerMode.dialog,
+              language: AddressLanguage.english,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Select district...'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Kath');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kathmandu').last);
+      await tester.pumpAndSettle();
+
+      expect(controller.district?.id, 27);
+      expect(find.byIcon(Icons.close), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(controller.district, isNull);
+    });
+
+    testWidgets('NpAddressThemeScope provides theme to descendants',
+        (tester) async {
+      late NpAddressTheme resolved;
+      final dark = NpAddressTheme.dark();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NpAddressThemeScope(
+            theme: dark,
+            child: Builder(
+              builder: (context) {
+                resolved = NpAddressThemeScope.of(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(resolved.backgroundColor, dark.backgroundColor);
+      expect(resolved.dialogBackgroundColor, dark.dialogBackgroundColor);
     });
   });
 }

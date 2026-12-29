@@ -21,6 +21,8 @@ class _NpAddressAppState extends State<NpAddressApp> {
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
         useMaterial3: true,
+        fontFamily: 'Roboto',
+        fontFamilyFallback: const ['NotoSansDevanagari'],
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
         colorScheme: const ColorScheme.light(
           primary: Color(0xFF0F172A),
@@ -30,6 +32,8 @@ class _NpAddressAppState extends State<NpAddressApp> {
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
+        fontFamily: 'Roboto',
+        fontFamilyFallback: const ['NotoSansDevanagari'],
         scaffoldBackgroundColor: const Color(0xFF09090B),
         colorScheme: const ColorScheme.dark(
           primary: Color(0xFFFAFAFA),
@@ -61,33 +65,79 @@ class AddressDemoScreen extends StatefulWidget {
 
 class _AddressDemoScreenState extends State<AddressDemoScreen> {
   final _service = NpAddressService();
+  final _formKey = GlobalKey<FormState>();
+  final _controller = NpAddressController();
 
   AddressLanguage _language = AddressLanguage.both;
   AddressPickerMode _pickerMode = AddressPickerMode.dropdown;
   double _borderRadius = 8.0;
 
-  Province? _selectedProvince;
-  District? _selectedDistrict;
-  Municipality? _selectedMunicipality;
-  String _selectedLog = 'No selection yet';
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onSelectionChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onSelectionChanged);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onSelectionChanged() {
+    if (mounted) setState(() {});
+  }
 
   NpAddressTheme get _activeTheme {
     final base =
         widget.isDark ? NpAddressTheme.dark() : NpAddressTheme.light();
+    const fallback = ['NotoSansDevanagari'];
     return base.copyWith(
       borderWidth: 0,
       backgroundColor:
           widget.isDark ? const Color(0xFF27272A) : const Color(0xFFF1F5F9),
       borderRadius: BorderRadius.circular(_borderRadius),
+      textStyle: base.textStyle.copyWith(
+        fontFamily: 'Roboto',
+        fontFamilyFallback: fallback,
+      ),
+      placeholderStyle: base.placeholderStyle.copyWith(
+        fontFamily: 'Roboto',
+        fontFamilyFallback: fallback,
+      ),
+      labelStyle: base.labelStyle.copyWith(
+        fontFamily: 'Roboto',
+        fontFamilyFallback: fallback,
+      ),
+      itemTextStyle: base.itemTextStyle.copyWith(
+        fontFamily: 'Roboto',
+        fontFamilyFallback: fallback,
+      ),
     );
+  }
+
+  String _formatSelectionSummary(NpAddressSelection selection) {
+    final parts = <String>[
+      if (selection.municipality != null)
+        selection.municipality!.displayName(_language),
+      if (selection.district != null)
+        selection.district!.displayName(_language),
+      if (selection.province != null)
+        selection.province!.displayName(_language),
+    ];
+    return parts.join(' • ');
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
     final cardBg = isDark ? const Color(0xFF18181B) : Colors.white;
-    final textPrimary = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
+    final textPrimary =
+        isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0F172A);
+    final textSecondary =
+        isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
+    final selection = _controller.selection;
 
     return Scaffold(
       appBar: AppBar(
@@ -99,37 +149,46 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF27272A) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(6),
+                color: isDark
+                    ? const Color(0xFF27272A)
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: const Text('🇳🇵', style: TextStyle(fontSize: 16)),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'np_address',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: textPrimary,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'np_address',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
                   ),
-                ),
-                Text(
-                  'Nepal Administrative Divisions',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: textSecondary,
+                  Text(
+                    '7 Provinces • 77 Districts • 753 Local Levels',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: textSecondary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Toggle Theme',
+            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
             icon: Icon(
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               size: 20,
@@ -152,7 +211,7 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
                 Text(
                   'Configuration',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: textPrimary,
                   ),
@@ -225,8 +284,11 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
                 SliderTheme(
                   data: SliderThemeData(
                     thumbColor: isDark ? Colors.white : const Color(0xFF0F172A),
-                    activeTrackColor: isDark ? Colors.white : const Color(0xFF0F172A),
-                    inactiveTrackColor: isDark ? const Color(0xFF27272A) : const Color(0xFFE2E8F0),
+                    activeTrackColor:
+                        isDark ? Colors.white : const Color(0xFF0F172A),
+                    inactiveTrackColor: isDark
+                        ? const Color(0xFF27272A)
+                        : const Color(0xFFE2E8F0),
                     trackHeight: 2,
                   ),
                   child: Slider(
@@ -245,38 +307,126 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
           // Cascading Picker Card
           _buildCard(
             cardBg: cardBg,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Cascading Address Selector',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: textPrimary,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Cascading Address Selector',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Province • District • Local Level',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!selection.isEmpty)
+                        TextButton.icon(
+                          onPressed: () {
+                            _controller.clear();
+                            _formKey.currentState?.reset();
+                          },
+                          icon: Icon(Icons.refresh_rounded,
+                              size: 16, color: textSecondary),
+                          label: Text(
+                            'Reset',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: textSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Province → District → Local Level',
-                  style: TextStyle(fontSize: 12, color: textSecondary),
-                ),
-                const SizedBox(height: 14),
-                NpAddressPicker(
-                  key: ValueKey('$_language-$_pickerMode-$_borderRadius-$isDark'),
-                  language: _language,
-                  pickerMode: _pickerMode,
-                  theme: _activeTheme,
-                  onProvinceSelected: (p) => setState(() => _selectedProvince = p),
-                  onDistrictSelected: (d) => setState(() => _selectedDistrict = d),
-                  onMunicipalitySelected: (m) => setState(() => _selectedMunicipality = m),
-                  onSelected: (value, level) {
-                    setState(() {
-                      _selectedLog = 'Selected $level: $value';
-                    });
-                  },
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  NpAddressPicker(
+                    controller: _controller,
+                    language: _language,
+                    pickerMode: _pickerMode,
+                    theme: _activeTheme,
+                    validator: (value) => value == null || !value.isComplete
+                        ? 'Please select province, district, and local level.'
+                        : null,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildButton(
+                          isDark: isDark,
+                          icon: Icons.check_circle_outline_rounded,
+                          label: 'Validate Address',
+                          onTap: () {
+                            if (_formKey.currentState!.validate()) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Verified: ${_formatSelectionSummary(_controller.selection)}',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!selection.isEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF27272A)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: textPrimary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _formatSelectionSummary(selection),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -288,7 +438,7 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Searchable Modal Functions',
+                  'Standalone Searchable Modals',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -297,7 +447,7 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Searchable dialogs and bottom sheets with instant search.',
+                  'Open searchable dialogs and bottom sheets from anywhere.',
                   style: TextStyle(fontSize: 12, color: textSecondary),
                 ),
                 const SizedBox(height: 12),
@@ -314,15 +464,19 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
                           context: context,
                           title: 'Select District (जिल्ला)',
                           items: _service.districts,
+                          selectedItem: _controller.district,
                           language: _language,
                           theme: _activeTheme,
                         );
                         if (district != null) {
-                          setState(() {
-                            _selectedDistrict = district;
-                            _selectedLog =
-                                'District: ${district.name} (${district.nameNp})';
-                          });
+                          final province =
+                              _service.getProvinceForDistrict(district);
+                          _controller.setSelection(
+                            NpAddressSelection(
+                              province: province,
+                              district: district,
+                            ),
+                          );
                         }
                       },
                     ),
@@ -336,62 +490,27 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
                           context: context,
                           title: 'Select Local Level (स्थानीय तह)',
                           items: _service.municipalities,
+                          selectedItem: _controller.municipality,
                           language: _language,
                           theme: _activeTheme,
                         );
                         if (municipality != null) {
-                          setState(() {
-                            _selectedMunicipality = municipality;
-                            _selectedLog =
-                                'Municipality: ${municipality.name} (${municipality.nameNp})';
-                          });
+                          final district = _service
+                              .getDistrictForMunicipality(municipality);
+                          final province = district != null
+                              ? _service.getProvinceForDistrict(district)
+                              : null;
+                          _controller.setSelection(
+                            NpAddressSelection(
+                              province: province,
+                              district: district,
+                              municipality: municipality,
+                            ),
+                          );
                         }
                       },
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Selection Output Card
-          _buildCard(
-            cardBg: cardBg,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'PAYLOAD',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: textSecondary,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '{\n'
-                    '  "province": ${_selectedProvince != null ? '"${_selectedProvince!.name} (${_selectedProvince!.nameNp})"' : 'null'},\n'
-                    '  "district": ${_selectedDistrict != null ? '"${_selectedDistrict!.name} (${_selectedDistrict!.nameNp})"' : 'null'},\n'
-                    '  "municipality": ${_selectedMunicipality != null ? '"${_selectedMunicipality!.name} (${_selectedMunicipality!.nameNp})"' : 'null'},\n'
-                    '  "event": "$_selectedLog"\n'
-                    '}',
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
-                      height: 1.4,
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -406,12 +525,22 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
     required Color cardBg,
     required Widget child,
   }) {
+    final isDark = widget.isDark;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
       child: child,
     );
@@ -426,7 +555,8 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
     final barBg = isDark ? const Color(0xFF09090B) : const Color(0xFFF1F5F9);
     final activeBg = isDark ? const Color(0xFF27272A) : Colors.white;
     final activeText = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveText = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
+    final inactiveText =
+        isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -471,28 +601,30 @@ class _AddressDemoScreenState extends State<AddressDemoScreen> {
     required String label,
     required VoidCallback onTap,
   }) {
-    final btnBg = isDark ? const Color(0xFF27272A) : const Color(0xFF0F172A);
+    final btnBg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF0F172A);
+    final btnText = isDark ? const Color(0xFF09090B) : Colors.white;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: btnBg,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 14, color: Colors.white),
+            Icon(icon, size: 15, color: btnText),
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: btnText,
               ),
             ),
           ],

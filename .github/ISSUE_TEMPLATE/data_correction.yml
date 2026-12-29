@@ -1,0 +1,36 @@
+name: Data Correction
+description: Report a spelling fix, wrong mapping, or administrative update in Nepal address data
+title: "[Data]: "
+labels: ["data"]
+body:
+  - type: dropdown
+    id: level
+    attributes:
+      label: Administrative Level
+      options:
+        - Province
+        - Zone
+        - District
+        - Municipality / Local Level
+        - Ward
+    validations:
+      required: true
+  - type: input
+    id: current_value
+    attributes:
+      label: Current Value
+      placeholder: e.g. "Kathmandu" / ID 27
+    validations:
+      required: true
+  - type: input
+    id: expected_value
+    attributes:
+      label: Expected / Corrected Value
+      placeholder: Exact English and/or Nepali Unicode spelling
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Official Reference (optional)
+      description: Link to MoFAGA or official government notice, if available.

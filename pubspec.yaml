@@ -3,13 +3,29 @@ description: >-
   Modern, type-safe Nepal administrative address data package.
   Provides immutable models and query APIs for Province, Zone, District,
   Municipality (Local Level), and Ward data with Nepali Unicode support.
-version: 1.0.1
+version: 1.1.0
 homepage: https://github.com/avoloft/np_address
 repository: https://github.com/avoloft/np_address
 issue_tracker: https://github.com/avoloft/np_address/issues
 
 environment:
-  sdk: ^3.12.2
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.10.0'
+
+topics:
+  - nepal
+  - address
+  - picker
+  - dropdown
+  - localization
+
+screenshots:
+  - description: 'Cascading Nepal address picker in Light Mode'
+    path: screenshots/preview_light.png
+  - description: 'Searchable District Dialog with bilingual Nepali Unicode support'
+    path: screenshots/preview_dialog.png
+  - description: 'Cascading Nepal address picker in Dark Mode'
+    path: screenshots/preview_dark.png
 
 dependencies:
   flutter:

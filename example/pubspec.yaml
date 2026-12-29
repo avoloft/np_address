@@ -1,11 +1,11 @@
 name: example
 description: "Demonstration application for the np_address package."
-publish_to: 'none'
+publish_to: "none"
 
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.12.2
+  sdk: ^3.13.7
 
 dependencies:
   flutter:
