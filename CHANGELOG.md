@@ -1,3 +1,19 @@
+## 1.1.0
+
+* **Service & Performance**:
+  * Cached default `NpAddressService()` as a singleton and added `NpAddressService.custom(data)` for custom datasets.
+  * Pre-indexed relationship maps for `O(1)` `getDistrictsByProvince`, `getDistrictsByZone`, and `getMunicipalitiesByDistrict` lookups.
+  * Added prefix-ranked bilingual search APIs: `searchProvinces`, `searchZones`, `searchDistricts`, `searchMunicipalities`, and `searchEntities`.
+* **Models & Validation**:
+  * Added shared `NpAdminEntity` interface and `NpAdminEntityMixin` across `Province`, `Zone`, `District`, and `Municipality`.
+  * Hardened `fromJson` and dataset parsing with descriptive `FormatException` errors.
+* **Widgets & Form Integration**:
+  * Added `NpAddressController` and `NpAddressSelection` for programmatic state management and cascading/non-cascading updates.
+  * Added native `FormField` validation (`validator`, `autovalidateMode`), `onSelectionChanged`, `onZoneSelected`, and `didUpdateWidget` support to `NpAddressPicker`.
+* **Example App, Docs & CI**:
+  * Redesigned `example` with a borderless card/field UI, overflow-safe header, and formatted address summary (replacing the raw JSON payload box).
+  * Widened Dart SDK constraint to `>=3.3.0 <4.0.0`, added pub.dev `topics` and `screenshots`, GitHub Actions CI, `CONTRIBUTING.md`, and expanded tests to 52 cases.
+
 ## 1.0.1
 
 * Updated documentation and optimized brand asset sizing.

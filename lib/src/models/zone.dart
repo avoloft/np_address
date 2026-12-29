@@ -1,17 +1,23 @@
+import 'json_parse_helpers.dart';
+import 'np_admin_entity.dart';
+
 /// Immutable model representing a Zone (अञ्चल) of Nepal.
 ///
 /// Nepal historically had 14 zones as an intermediate administrative level
 /// between Development Regions and Districts. While zones are no longer
 /// actively used in the federal structure, the data is preserved for
 /// reference and backward compatibility.
-class Zone {
+class Zone with NpAdminEntityMixin {
   /// Unique identifier for this zone.
+  @override
   final int id;
 
   /// Zone name in English.
+  @override
   final String name;
 
   /// Zone name in Nepali (नेपाली).
+  @override
   final String nameNp;
 
   const Zone({
@@ -24,9 +30,13 @@ class Zone {
   ///
   /// Expected keys: `id`, `name` (or `text`), `name_np` (or `textNP`).
   factory Zone.fromJson(Map<String, dynamic> json) => Zone(
-        id: json['id'] as int,
-        name: (json['name'] ?? json['text']) as String,
-        nameNp: (json['name_np'] ?? json['nameNp'] ?? json['textNP']) as String,
+        id: parseRequiredInt(json, const ['id'], 'Zone'),
+        name: parseRequiredString(json, const ['name', 'text'], 'Zone'),
+        nameNp: parseRequiredString(
+          json,
+          const ['name_np', 'nameNp', 'textNP'],
+          'Zone',
+        ),
       );
 
   /// Serializes this [Zone] to a JSON-compatible map with snake_case keys.

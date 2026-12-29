@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../enums/address_language.dart';
+import '../models/np_admin_entity.dart';
 import '../services/np_address_service.dart';
 import '../theme/np_address_theme.dart';
 
@@ -107,6 +108,12 @@ class _NpSearchableModalState<T> extends State<_NpSearchableModal<T>> {
     }
 
     setState(() {
+      if (widget.items is List<NpAdminEntity>) {
+        _filteredItems = _service
+            .searchEntities(widget.items.cast<NpAdminEntity>(), query)
+            .cast<T>();
+        return;
+      }
       _filteredItems = widget.items.where((item) {
         final display =
             _service.getDisplayName(item, widget.language).toLowerCase();
