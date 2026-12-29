@@ -67,7 +67,8 @@ class NpAddressService {
     );
   }
 
-  T _parseItem<T>(dynamic raw, T Function(Map<String, dynamic>) fromJson, String section) {
+  T _parseItem<T>(
+      dynamic raw, T Function(Map<String, dynamic>) fromJson, String section) {
     if (raw is! Map<String, dynamic>) {
       throw FormatException(
         'NpAddressService: expected Map in "$section", got ${raw.runtimeType}.',
@@ -109,7 +110,8 @@ class NpAddressService {
     _districtById = {for (final d in _districts) d.id: d};
     _municipalityById = {for (final m in _municipalities) m.id: m};
 
-    _districtsByProvinceId = _groupUnmodifiable(_districts, (d) => d.provinceId);
+    _districtsByProvinceId =
+        _groupUnmodifiable(_districts, (d) => d.provinceId);
     _districtsByZoneId = _groupUnmodifiable(_districts, (d) => d.zoneId);
     _municipalitiesByDistrictId =
         _groupUnmodifiable(_municipalities, (m) => m.districtId);

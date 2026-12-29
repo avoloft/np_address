@@ -18,7 +18,8 @@ class Ward {
   /// Creates a [Ward] from a JSON map.
   factory Ward.fromJson(Map<String, dynamic> json) => Ward(
         number: json['number'] as int,
-        municipalityId: (json['municipality_id'] ?? json['municipalityId']) as int,
+        municipalityId:
+            (json['municipality_id'] ?? json['municipalityId']) as int,
       );
 
   /// Serializes this [Ward] to a JSON-compatible map with snake_case keys.
@@ -38,6 +39,5 @@ class Ward {
   int get hashCode => Object.hash(number, municipalityId);
 
   @override
-  String toString() =>
-      'Ward(number: $number, municipalityId: $municipalityId)';
+  String toString() => 'Ward(number: $number, municipalityId: $municipalityId)';
 }

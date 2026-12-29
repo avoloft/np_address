@@ -10,8 +10,10 @@ enum AddressLanguage {
   both;
 
   /// Whether Nepali script is included.
-  bool get includesNepali => this == AddressLanguage.nepali || this == AddressLanguage.both;
+  bool get includesNepali =>
+      this == AddressLanguage.nepali || this == AddressLanguage.both;
 
   /// Whether English script is included.
-  bool get includesEnglish => this == AddressLanguage.english || this == AddressLanguage.both;
+  bool get includesEnglish =>
+      this == AddressLanguage.english || this == AddressLanguage.both;
 }
